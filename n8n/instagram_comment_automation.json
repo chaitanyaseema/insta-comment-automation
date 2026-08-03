@@ -1,0 +1,264 @@
+{
+  "id": "instagramCommentAutomation",
+  "name": "Instagram Reel Comment Auto-Responder",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "instagram-comment",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, -420],
+      "id": "webhook-verification",
+      "name": "Meta Webhook Verification",
+      "webhookId": "instagram-comment-verification"
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $input.first().json || {};\nconst query = request.query || request;\nconst expectedToken = $env.META_VERIFY_TOKEN;\nif (!expectedToken) throw new Error('META_VERIFY_TOKEN is not configured in n8n.');\nif (query['hub.mode'] !== 'subscribe' || query['hub.verify_token'] !== expectedToken) throw new Error('Invalid Meta webhook verification request.');\nreturn [{ json: { challenge: String(query['hub.challenge'] || '') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, -420],
+      "id": "verify-meta-token",
+      "name": "Verify Meta Token"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{$json.challenge}}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [500, -420],
+      "id": "return-meta-challenge",
+      "name": "Return Meta Challenge"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "instagram-comment",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 80],
+      "id": "webhook-comment-event",
+      "name": "Instagram Comment Event",
+      "webhookId": "instagram-comment-event"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json || {};\nconst body = input.body && typeof input.body === 'object' ? input.body : input;\nconst entries = Array.isArray(body.entry) ? body.entry : [];\nif (!$env.META_PAGE_ACCESS_TOKEN) throw new Error('META_PAGE_ACCESS_TOKEN is not configured in n8n.');\nconst saved = $getWorkflowStaticData('global').instagramConfig || {};\nconst setting = (key, envName, fallback) => String(saved[key] ?? $env[envName] ?? fallback).trim();\nconst reelRules = [\n  { reel_name: 'reel_01', media_id: setting('reel_01_media_id', 'META_REEL_01_MEDIA_ID', 'demo-reel-01'), keyword: setting('reel_01_keyword', 'META_REEL_01_KEYWORD', 'guide').toLowerCase(), reply: 'Just sent you the Reel 01 guide! Check your DMs', dm_text: 'Here is the guide from Reel 01:', dm_link: setting('reel_01_url', 'META_REEL_01_URL', '') },\n  { reel_name: 'reel_02', media_id: setting('reel_02_media_id', 'META_REEL_02_MEDIA_ID', 'demo-reel-02'), keyword: setting('reel_02_keyword', 'META_REEL_02_KEYWORD', 'checklist').toLowerCase(), reply: 'Sent you the Reel 02 checklist! Check your DMs', dm_text: 'Here is the checklist from Reel 02:', dm_link: setting('reel_02_url', 'META_REEL_02_URL', '') }\n];\nconst output = [];\nfor (const entry of entries) {\n  const values = [];\n  const accountId = entry.id || $env.META_IG_USER_ID || '';\n  if (Array.isArray(entry.changes)) {\n    for (const change of entry.changes) {\n      if (change.field === 'comments' || change.field === 'live_comments') values.push(...(Array.isArray(change.value) ? change.value : [change.value]));\n    }\n  } else if (entry.field === 'comments' || entry.field === 'live_comments') {\n    values.push(...(Array.isArray(entry.value) ? entry.value : [entry.value]));\n  }\n  for (const value of values) {\n    if (!value || typeof value !== 'object') continue;\n    const commentId = value.id || value.comment_id || '';\n    const commentText = String(value.text || '').toLowerCase().trim();\n    const mediaId = value.media?.id || value.media_id || '';\n    const fromId = (value.from || {}).id || (value.from || {}).self_ig_scoped_id || '';\n    if (!commentId || !commentText || !mediaId) continue;\n    if (accountId && fromId && fromId === accountId) continue;\n    const words = commentText.split(/[^a-z0-9]+/i).filter(Boolean);\n    const rule = reelRules.find((candidate) => candidate.media_id === mediaId && words.includes(candidate.keyword));\n    if (!rule) continue;\n    if (!rule.dm_link) throw new Error('Missing link for ' + rule.reel_name + '. Save it in the Instagram config page or set its Railway variable.');\n    output.push({ json: { comment_id: commentId, media_id: mediaId, reel_name: rule.reel_name, instagram_account_id: accountId, original_comment: commentText, matched_keyword: rule.keyword, matched: { reply: rule.reply, dm_text: rule.dm_text, dm_link: rule.dm_link }, api_version: $env.META_API_VERSION || 'v23.0' } });\n  }\n}\nconst staticData = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst retentionMs = 30 * 24 * 60 * 60 * 1000;\nconst seen = staticData.instagramCommentIds || {};\nfor (const [id, timestamp] of Object.entries(seen)) if (now - Number(timestamp) > retentionMs) delete seen[id];\nconst fresh = [];\nfor (const item of output) {\n  const id = item.json.comment_id;\n  if (seen[id]) continue;\n  seen[id] = now;\n  fresh.push(item);\n}\nstaticData.instagramCommentIds = seen;\nreturn fresh;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 80],
+      "id": "parse-and-filter-comment",
+      "name": "Match Reel and Keyword"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{'https://graph.facebook.com/' + $json.api_version + '/' + $json.instagram_account_id + '/messages'}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.META_PAGE_ACCESS_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{JSON.stringify({recipient: {comment_id: $json.comment_id}, message: {text: $json.matched.dm_text + '\\n' + $json.matched.dm_link}})}}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 0],
+      "id": "send-instagram-dm",
+      "name": "Send Instagram Private Reply"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{'https://graph.facebook.com/' + $json.api_version + '/' + $json.comment_id + '/replies'}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.META_PAGE_ACCESS_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{JSON.stringify({message: $json.matched.reply})}}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 160],
+      "id": "send-comment-reply",
+      "name": "Send Public Comment Reply"
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "instagram-config",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 520],
+      "id": "webhook-config-get",
+      "name": "Instagram Config Page",
+      "webhookId": "instagram-config-get"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json || {};\nconst token = input.query?.token || input.headers?.['x-config-token'] || '';\nif (!$env.META_CONFIG_UI_TOKEN || token !== $env.META_CONFIG_UI_TOKEN) throw new Error('Invalid config UI token.');\nconst saved = $getWorkflowStaticData('global').instagramConfig || {};\nconst value = (key, envName, fallback) => String(saved[key] ?? $env[envName] ?? fallback);\nconst esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');\nconst field = (label, name, val, help) => '<label><span>' + label + '</span><input name=\\'' + name + '\\' value=\\'' + esc(val) + '\\' required /><small>' + help + '</small></label>';\nconst html = '<!doctype html><html><head><meta charset=\\'utf-8\\'><meta name=\\'viewport\\' content=\\'width=device-width,initial-scale=1\\'><title>Instagram automation settings</title><style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f5f7fb;color:#172033;margin:0;padding:32px}main{max-width:760px;margin:auto;background:white;border:1px solid #e5e7eb;border-radius:18px;padding:28px;box-shadow:0 12px 35px #17203312}h1{margin-top:0}p{color:#5d687b;line-height:1.5}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}section{border:1px solid #e5e7eb;border-radius:14px;padding:18px;margin:20px 0}h2{font-size:18px;margin:0 0 16px}label{display:block;margin:14px 0}label span{display:block;font-weight:700;margin-bottom:6px}input{box-sizing:border-box;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px}small{display:block;color:#718096;margin-top:5px}button{background:#2563eb;color:white;border:0;padding:12px 18px;border-radius:9px;font-weight:700;cursor:pointer}@media(max-width:640px){body{padding:14px}.grid{grid-template-columns:1fr}}</style></head><body><main><h1>Instagram Reel automation</h1><p>Change the Reel IDs, trigger words, and links here. The workflow will use these saved settings immediately. Your Meta access token stays in Railway and is never shown on this page.</p><form method=\\'post\\'><section><h2>Reel 01</h2>' + field('Media ID','reel_01_media_id',value('reel_01_media_id','META_REEL_01_MEDIA_ID',''),'The real Meta media ID for Reel 01.') + field('Trigger word','reel_01_keyword',value('reel_01_keyword','META_REEL_01_KEYWORD','guide'),'Example: guide') + field('Link to send','reel_01_url',value('reel_01_url','META_REEL_01_URL',''),'The guide URL sent by DM.') + '</section><section><h2>Reel 02</h2>' + field('Media ID','reel_02_media_id',value('reel_02_media_id','META_REEL_02_MEDIA_ID',''),'The real Meta media ID for Reel 02.') + field('Trigger word','reel_02_keyword',value('reel_02_keyword','META_REEL_02_KEYWORD','checklist'),'Example: checklist') + field('Link to send','reel_02_url',value('reel_02_url','META_REEL_02_URL',''),'The checklist URL sent by DM.') + '</section><button type=\\'submit\\'>Save Reel settings</button></form></main></body></html>';\nreturn [{ json: { html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 520],
+      "id": "render-config-page",
+      "name": "Render Instagram Config UI"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{$json.html}}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [520, 520],
+      "id": "return-config-page",
+      "name": "Return Instagram Config UI"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "instagram-config",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 800],
+      "id": "webhook-config-save",
+      "name": "Save Instagram Config",
+      "webhookId": "instagram-config-save"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json || {};\nconst token = input.query?.token || input.headers?.['x-config-token'] || '';\nif (!$env.META_CONFIG_UI_TOKEN || token !== $env.META_CONFIG_UI_TOKEN) throw new Error('Invalid config UI token.');\nconst body = input.body && typeof input.body === 'object' ? input.body : input;\nconst clean = (key) => String(body[key] || '').trim();\nconst config = { reel_01_media_id: clean('reel_01_media_id'), reel_01_keyword: clean('reel_01_keyword').toLowerCase(), reel_01_url: clean('reel_01_url'), reel_02_media_id: clean('reel_02_media_id'), reel_02_keyword: clean('reel_02_keyword').toLowerCase(), reel_02_url: clean('reel_02_url') };\nif (Object.values(config).some((item) => !item)) throw new Error('All six Reel settings are required.');\n$getWorkflowStaticData('global').instagramConfig = config;\nconst html = '<!doctype html><html><head><meta charset=\\'utf-8\\'><meta name=\\'viewport\\' content=\\'width=device-width,initial-scale=1\\'><title>Saved</title><style>body{font-family:system-ui,sans-serif;background:#f5f7fb;padding:32px;color:#172033}main{max-width:620px;margin:auto;background:white;border-radius:18px;padding:28px;border:1px solid #e5e7eb}a{color:#2563eb;font-weight:700}</style></head><body><main><h1>Saved successfully</h1><p>Reel 01 uses <b>' + config.reel_01_keyword + '</b>. Reel 02 uses <b>' + config.reel_02_keyword + '</b>.</p><p><a href=\\'?token=' + encodeURIComponent(token) + '\\'>Back to settings</a></p></main></body></html>';\nreturn [{ json: { html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 800],
+      "id": "save-config-values",
+      "name": "Save Instagram Config Values"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{$json.html}}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [520, 800],
+      "id": "return-config-saved",
+      "name": "Return Saved Config"
+    },
+    {
+      "parameters": {
+        "content": "## Instagram Reel comment auto-responder\\n\\n### Demo rules\\n- Reel 01 + guide -> sends the Reel 01 guide link.\\n- Reel 02 + checklist -> sends the Reel 02 checklist link.\\n\\nOpen the protected configuration page at /webhook/instagram-config?token=... to change media IDs, trigger words, and links without editing this workflow.\\n\\n### Required Railway variables\\n- META_VERIFY_TOKEN - same random value entered in Meta Webhooks.\\n- META_CONFIG_UI_TOKEN - private token for the settings page.\\n- META_PAGE_ACCESS_TOKEN - Page Access Token for the Facebook Login route.\\n- META_IG_USER_ID - Instagram account ID fallback.\\n- META_API_VERSION - optional; defaults to v23.0.\\n\\nThe saved Reel settings are stored in n8n workflow data, so attach a persistent Railway volume at /home/node/.n8n. The local http://localhost:5678 address cannot be used as Meta's callback URL. Use the public Railway HTTPS URL. This workflow uses the Facebook Login/Page Access Token route; do not mix it with Instagram Login credentials.",
+        "width": 740,
+        "height": 740,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -80],
+      "id": "sticky-automation-info",
+      "name": "Setup Notes"
+    }
+  ],
+  "connections": {
+    "Meta Webhook Verification": {
+      "main": [[{"node": "Verify Meta Token", "type": "main", "index": 0}]]
+    },
+    "Verify Meta Token": {
+      "main": [[{"node": "Return Meta Challenge", "type": "main", "index": 0}]]
+    },
+    "Instagram Comment Event": {
+      "main": [[{"node": "Match Reel and Keyword", "type": "main", "index": 0}]]
+    },
+    "Match Reel and Keyword": {
+      "main": [[{"node": "Send Instagram Private Reply", "type": "main", "index": 0},{"node": "Send Public Comment Reply", "type": "main", "index": 0}]]
+    },
+    "Instagram Config Page": {
+      "main": [[{"node": "Render Instagram Config UI", "type": "main", "index": 0}]]
+    },
+    "Render Instagram Config UI": {
+      "main": [[{"node": "Return Instagram Config UI", "type": "main", "index": 0}]]
+    },
+    "Save Instagram Config": {
+      "main": [[{"node": "Save Instagram Config Values", "type": "main", "index": 0}]]
+    },
+    "Save Instagram Config Values": {
+      "main": [[{"node": "Return Saved Config", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
