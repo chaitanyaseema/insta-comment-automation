@@ -35,6 +35,14 @@ https://YOUR-RAILWAY-DOMAIN/webhook/instagram-config?token=YOUR-META_CONFIG_UI_T
 
 Enter the real media ID and link for each Reel. The demo keywords are already `guide` and `checklist`, but you can change them there without editing the workflow JSON.
 
+The simple dashboard is the Railway root URL:
+
+```text
+https://YOUR-RAILWAY-DOMAIN/?token=YOUR-META_CONFIG_UI_TOKEN
+```
+
+Do not open `/workflow/instagramCommentAutomation` for normal setup. That URL is the n8n workflow editor. The dashboard embeds only the small Reel settings form.
+
 The saved values are kept in n8n workflow data. Attach a Railway volume at `/home/node/.n8n` before using the UI so the values survive restarts.
 
 ## Meta webhook values
@@ -46,6 +54,10 @@ https://YOUR-RAILWAY-DOMAIN/webhook/instagram-comment
 ```
 
 Use exactly the same value as `META_VERIFY_TOKEN` in the Verify Token field. Subscribe to the Instagram `comments` webhook field.
+
+## First deployment step
+
+Open the n8n editor once at `/workflow/instagramCommentAutomation`, sign in, and click Publish/Activate. The settings dashboard will work after the workflow is active. A persistent Railway volume at `/home/node/.n8n` preserves this state on later restarts.
 
 ## Important security note
 

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Instagram Comment Automation</title>
+    <style>
+      :root { color-scheme: light; --ink: #152238; --muted: #637089; --line: #e2e8f0; --blue: #2563eb; --blue-soft: #eff6ff; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f7fb; color: var(--ink); }
+      .shell { max-width: 1120px; margin: 0 auto; padding: 28px 18px 48px; }
+      .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 28px; }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .logo { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: linear-gradient(135deg, #f58529, #dd2a7b 52%, #8134af); color: white; font-size: 22px; }
+      h1, h2, p { margin-top: 0; }
+      h1 { margin-bottom: 5px; font-size: clamp(25px, 4vw, 36px); letter-spacing: -0.04em; }
+      h2 { margin-bottom: 8px; font-size: 19px; }
+      .muted { color: var(--muted); }
+      .status { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #bbf7d0; border-radius: 999px; background: #f0fdf4; color: #166534; font-size: 13px; font-weight: 700; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+      .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; margin-bottom: 18px; }
+      .card { background: white; border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: 0 14px 35px rgba(15, 23, 42, .06); }
+      .hero .card:first-child { background: linear-gradient(135deg, #ffffff 0%, #eef5ff 100%); }
+      .steps { display: grid; gap: 12px; margin-top: 18px; }
+      .step { display: flex; gap: 11px; align-items: flex-start; }
+      .number { flex: 0 0 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; background: var(--blue); color: white; font-size: 13px; font-weight: 800; }
+      .step p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+      .step strong { display: block; color: var(--ink); margin-bottom: 2px; }
+      .notice { padding: 14px 16px; border-radius: 13px; background: var(--blue-soft); color: #1e40af; font-size: 14px; line-height: 1.5; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+      a.button { display: inline-flex; align-items: center; justify-content: center; padding: 11px 15px; border-radius: 10px; background: var(--blue); color: white; text-decoration: none; font-size: 14px; font-weight: 750; }
+      a.button.secondary { background: white; color: var(--ink); border: 1px solid var(--line); }
+      .settings { padding: 10px; background: #f8fafc; border: 1px solid var(--line); border-radius: 16px; }
+      iframe { display: block; width: 100%; height: 760px; border: 0; border-radius: 12px; background: white; }
+      .footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
+      @media (max-width: 780px) { .hero { grid-template-columns: 1fr; } .topbar { align-items: flex-start; flex-direction: column; } iframe { height: 900px; } }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo">◎</div>
+          <div>
+            <h1>Instagram comment automation</h1>
+            <div class="muted">Simple control panel for your Reel replies</div>
+          </div>
+        </div>
+        <div class="status"><span class="dot"></span> Automation service online</div>
+      </header>
+      <section class="hero">
+        <div class="card">
+          <h2>What you can change here</h2>
+          <p class="muted">Use the settings below to configure your two demo Reels. You do not need to open the n8n workflow canvas for normal changes.</p>
+          <div class="steps">
+            <div class="step"><span class="number">1</span><p><strong>Reel 01</strong>Enter its Meta media ID, trigger word, and guide link.</p></div>
+            <div class="step"><span class="number">2</span><p><strong>Reel 02</strong>Enter its Meta media ID, trigger word, and checklist link.</p></div>
+            <div class="step"><span class="number">3</span><p><strong>Save</strong>Comments with the correct word on the correct Reel trigger the DM and public reply.</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Important</h2>
+          <div class="notice">Your Meta Page Access Token is kept in Railway environment variables. It is not shown or edited on this page.</div>
+          <div class="actions"><a class="button secondary" href="__N8N_EDITOR_URL__" target="_blank" rel="noreferrer">Open n8n editor</a></div>
+          <p class="footer">Only share this dashboard URL with people you trust. It is protected by your private configuration token.</p>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Reel settings</h2>
+        <p class="muted">This is the only section you normally need. Save changes at the bottom of the form.</p>
+        <div class="settings"><iframe title="Instagram Reel settings" src="__CONFIG_IFRAME_URL__"></iframe></div>
+      </section>
+    </main>
+  </body>
+</html>

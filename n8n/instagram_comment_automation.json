@@ -1,6 +1,7 @@
 {
   "id": "instagramCommentAutomation",
   "name": "Instagram Reel Comment Auto-Responder",
+  "active": true,
   "nodes": [
     {
       "parameters": {
